@@ -78,7 +78,8 @@ python -m venv .venv
 ### 配置与兼容
 - 参数优先级：命令行或档位 bat 显式传入 > `haas_config.json` > 按设备/显存自动预设
 - `auto` provider 顺序：`CUDA → DirectML → OpenVINO → QNN → XNNPACK → CPU`
-- 兼容旧项目参数：`--device`、`--compute_type`、`--task`、`--enable_batching`、`--console` 等会接受并按需忽略；未知参数打印提示后忽略
+- 兼容旧项目参数：`--device`、`--compute_type`、`--task`、`--enable_batching`、`--console` 等会接受；GPU 下 `--compute_type=int8*` 映射为低显存保守档（`workers=1, chunk=60s, threads=4`），`--enable_batching` 仍按检测显存自动选档；未知参数打印提示后忽略
+- 自动档位（DirectML）：≤3G → `1/60/4`，≤5G → `2/60/4`，<12G → `4/100/4`，≥12G → `8/150/4`
 
 ### 打包 Windows 发布包
 

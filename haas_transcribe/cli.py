@@ -231,16 +231,14 @@ def _auto_preset(ep: str, vram_mb: int | None = None) -> dict[str, float]:
         if v < 24576:
             return {"workers": 4, "chunk_seconds": 150.0, "threads": 4}
         return {"workers": 8, "chunk_seconds": 150.0, "threads": 4}
-    # DirectML / other GPU: tiers by dedicated VRAM; unknown uses the safe 4GB preset.
+    # DirectML / other GPU: mirror the conservative preset bats.
     v = vram_mb or 4096
-    if v <= 4500:
-        return {"workers": 3, "chunk_seconds": 60.0, "threads": 4}
-    if v <= 8500:
+    if v <= 3072:
+        return {"workers": 1, "chunk_seconds": 60.0, "threads": 4}
+    if v <= 5120:
+        return {"workers": 2, "chunk_seconds": 60.0, "threads": 4}
+    if v < 12288:
         return {"workers": 4, "chunk_seconds": 100.0, "threads": 4}
-    if v <= 12500:
-        return {"workers": 4, "chunk_seconds": 150.0, "threads": 4}
-    if v <= 16500:
-        return {"workers": 8, "chunk_seconds": 100.0, "threads": 4}
     return {"workers": 8, "chunk_seconds": 150.0, "threads": 4}
 
 
@@ -336,18 +334,42 @@ def main(argv: list[str] | None = None) -> int:
     gpu = runtime.detect_gpu()
     preset = _auto_preset(active_ep, gpu.get("vram_mb"))
 
+    # Compatibility profiles for the old HDE bats (which cannot be edited):
+    #   --compute_type=int8* + GPU -> low-vram conservative preset
+    #   --enable_batching         -> high-memory mode, still auto by detected VRAM
+    compute_norm = (args.compute_type or "auto").strip().lower()
+    legacy_low = (
+        compute_norm in ("int8", "int8_float16", "int8_bfloat16")
+        and active_ep != "CPUExecutionProvider"
+    )
+    legacy_high = bool(args.enable_batching)
+    compat_preset = (
+        {"workers": 1, "chunk_seconds": 60.0, "threads": 4} if legacy_low else None
+    )
+
     tasks = scan_tasks(args.inputs, suffixes, formats, args.output_dir, args.overwrite)
 
-    def choose(cli_val, key: str, auto_val):
+    def choose(cli_val, key: str, auto_val, compat_val=None):
         if cli_val is not None:
             return cli_val, "cli"
+        if compat_val is not None:
+            return compat_val, "compat"
         if key in user_cfg:
             return user_cfg[key], "config"
         return auto_val, "auto"
 
-    eff_workers, src_workers = choose(args.haas_workers, "workers", int(preset["workers"]))
-    eff_chunk, src_chunk = choose(args.haas_chunk_seconds, "chunk_seconds", float(preset["chunk_seconds"]))
-    eff_threads, src_threads = choose(args.haas_threads, "threads", int(preset["threads"]))
+    eff_workers, src_workers = choose(
+        args.haas_workers, "workers", int(preset["workers"]),
+        int(compat_preset["workers"]) if compat_preset else None,
+    )
+    eff_chunk, src_chunk = choose(
+        args.haas_chunk_seconds, "chunk_seconds", float(preset["chunk_seconds"]),
+        float(compat_preset["chunk_seconds"]) if compat_preset else None,
+    )
+    eff_threads, src_threads = choose(
+        args.haas_threads, "threads", int(preset["threads"]),
+        int(compat_preset["threads"]) if compat_preset else None,
+    )
     eff_max_chars, src_chars = choose(args.haas_line_max_chars, "line_max_chars", 80)
     eff_max_dur, src_dur = choose(args.haas_line_max_duration_s, "line_max_duration_s", 10.0)
     eff_gap, src_gap = choose(args.haas_line_gap_s, "line_gap_s", 1.2)
@@ -358,18 +380,7 @@ def main(argv: list[str] | None = None) -> int:
     eff_max_dur = float(eff_max_dur)
     eff_gap = float(eff_gap)
     sources = {src_workers, src_chunk, src_threads}
-    if sources == {"auto"}:
-        params_source = "auto"
-    elif sources == {"cli"}:
-        params_source = "cli"
-    elif sources == {"config"}:
-        params_source = "config"
-    elif "config" in sources and "cli" in sources:
-        params_source = "cli+config"
-    elif "config" in sources:
-        params_source = "config+auto"
-    else:
-        params_source = "cli+auto"
+    params_source = "+".join(s for s in ("cli", "compat", "config", "auto") if s in sources)
 
     log.info("Haas model  : %s", model_dir)
     log.info("Haas runtime: %s", runtime_base)
@@ -380,6 +391,13 @@ def main(argv: list[str] | None = None) -> int:
     if gpu.get("name"):
         log.info("GPU         : %s (%s MiB, %s)", gpu["name"], gpu.get("vram_mb"), gpu.get("source"))
     log.info("Device      : %s", active_ep)
+    if legacy_low:
+        log.info(
+            "Compat      : HDE low-vram (--compute_type=%s) -> workers=1 chunk=60s threads=4",
+            args.compute_type,
+        )
+    if legacy_high:
+        log.info("Compat      : HDE high-memory (--enable_batching) -> auto by VRAM")
     log.info("Batch       : workers=%d chunk=%gs threads=%d (%s)", eff_workers, eff_chunk, eff_threads, params_source)
     log.info("Lines       : max_chars=%d max_duration=%gs gap=%gs", eff_max_chars, eff_max_dur, eff_gap)
     log.info("Tasks       : %d", len(tasks))
