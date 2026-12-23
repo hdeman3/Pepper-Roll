@@ -21,24 +21,36 @@ Pepper-Roll 日文转录使用说明
 也就是说对cofig参数的修改只有使用run_transcribe.bat才会生效
 
   --output_dir 目录          输出到指定目录（默认音频同目录）
+  
   --overwrite                覆盖已有字幕
+  
   --sub_formats srt,vtt,lrc,txt  选择输出格式
+  
   --no_raw_words             不生成 raw\*.words.jsonl
+  
   --version                  查看版本
+  
   --doctor                   查看显卡与运行环境
 
 想微调可编辑同目录 haas_config.json（用记事本改完保存即可）：
+
   workers / chunk_seconds / threads  留 null = 自动；填数字 = 手动指定
+  
   line_max_chars / line_max_duration_s / line_gap_s
+  
  字幕分行设置，默认 80 / 10 秒 / 1.2 秒
 
 
 三、常见问题
 ------------
 - 首次启动要等几秒：程序在解压，属正常现象
+- 
 - 杀毒软件提示风险：单文件程序的常见误报，添加信任即可
+- 
 - 显存不足或转录报错：换并行数更小的 bat，或调小 haas_config.json 里的
   workers / chunk_seconds
+  
 - 想确认有没有用上显卡：运行 infer.exe --doctor，看到 DmlExecutionProvider 即正常
+  
 - 日志出现“降级提示”：显卡不可用或并行过高，已自动改用 CPU 或降低并行数，
   继续等它跑完即可
