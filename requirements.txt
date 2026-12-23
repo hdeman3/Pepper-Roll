@@ -1,0 +1,7 @@
+numpy
+av
+
+# 根据显卡二选一（或三选一），详见 README：
+# onnxruntime            # 纯 CPU
+# onnxruntime-directml   # Windows AMD / Intel / NVIDIA (DirectML)
+# onnxruntime-gpu        # NVIDIA CUDA

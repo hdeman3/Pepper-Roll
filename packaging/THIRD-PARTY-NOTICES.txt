@@ -1,0 +1,40 @@
+Third-Party Notices
+===================
+
+This release bundles the following third-party components. Their licenses are
+provided here for attribution; see the upstream projects for full terms.
+
+- Haas-ASR ondevice runtime (`haas_runtime/ondevice`, Vendored source)
+  Copyright (c) Third Intelligence
+  License: Apache License 2.0 (full text below)
+
+- Haas-ja-v1.5 ONNX model (`models/Haas-ja-v1.5-int8`)
+  Copyright (c) Third Intelligence
+  Source: https://huggingface.co/third-intelligence/Haas-ja-v1.5-ONNX
+  License: Apache License 2.0
+
+- ONNX Runtime (onnxruntime-directml)
+  Copyright (c) Microsoft Corporation
+  License: MIT License
+
+- DirectML runtime (DirectML.dll, redistributed via onnxruntime-directml)
+  Copyright (c) Microsoft Corporation; subject to Microsoft DirectML terms.
+
+- NumPy
+  Copyright (c) NumPy Developers
+  License: BSD-3-Clause
+
+- PyAV and FFmpeg libraries
+  PyAV: Copyright (c) PyAV contributors, BSD-3-Clause
+  FFmpeg: Copyright (c) FFmpeg developers, LGPL/GPL (as built by PyAV)
+
+- Python
+  Copyright (c) Python Software Foundation
+  License: PSF License
+
+- PyInstaller bootloader (if present)
+  Copyright (c) PyInstaller Development Team
+  License: GPL-2.0 with bootloader exception
+
+This project itself (Haas-Transcribe source code) is provided under the Apache
+License 2.0 (full text below).

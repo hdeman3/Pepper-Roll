@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "haas-transcribe"
+version = "0.2.0"
+description = "Standalone Haas-ja-v1.5 ONNX transcription pipeline (no VAD, no Whisper)"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "av",
+]
+
+[project.optional-dependencies]
+cpu = ["onnxruntime"]
+directml = ["onnxruntime-directml"]
+gpu = ["onnxruntime-gpu"]
+
+[project.scripts]
+haas-transcribe = "haas_transcribe.cli:main"
+
+[tool.setuptools]
+packages = ["haas_transcribe"]
