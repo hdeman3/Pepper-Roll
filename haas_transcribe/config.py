@@ -30,14 +30,14 @@ def config_path(explicit: str | os.PathLike | None = None) -> Path:
     return runtime.exe_root() / CONFIG_NAME
 
 
-def _as_positive_int(v) -> int | None:
+def _as_int(v, *, minimum: int = 1) -> int | None:
     if isinstance(v, bool):
         return None
     try:
         iv = int(v)
     except (TypeError, ValueError):
         return None
-    return iv if iv >= 1 else None
+    return iv if iv >= minimum else None
 
 
 def _as_number(v, *, minimum: float = 0.0) -> float | None:
@@ -77,9 +77,12 @@ def load_config(explicit: str | os.PathLike | None = None) -> tuple[dict, list[s
         else:
             warnings.append(f"配置项 provider={raw.get('provider')!r} 无效，已忽略")
 
-    for key in ("workers", "threads", "line_max_chars"):
+    for key in ("workers", "threads", "line_max_chars", "line_soft_break_chars"):
         if raw.get(key) is not None:
-            take(key, _as_positive_int(raw[key]))
+            take(key, _as_int(raw[key], minimum=1))
+
+    if raw.get("line_merge_chars") is not None:
+        take("line_merge_chars", _as_int(raw["line_merge_chars"], minimum=0))
 
     if raw.get("chunk_seconds") is not None:
         val = _as_number(raw["chunk_seconds"], minimum=0.1)
@@ -94,8 +97,9 @@ def load_config(explicit: str | os.PathLike | None = None) -> tuple[dict, list[s
     if raw.get("line_max_duration_s") is not None:
         take("line_max_duration_s", _as_number(raw["line_max_duration_s"], minimum=0.1))
 
-    if raw.get("line_gap_s") is not None:
-        take("line_gap_s", _as_number(raw["line_gap_s"], minimum=0.0))
+    for key in ("line_gap_s", "line_min_duration_s", "line_merge_gap_s"):
+        if raw.get(key) is not None:
+            take(key, _as_number(raw[key], minimum=0.0))
 
     return out, warnings, True, path
 
@@ -109,4 +113,8 @@ CONFIG_TEMPLATE = {
     "line_max_chars": 80,
     "line_max_duration_s": 10.0,
     "line_gap_s": 1.2,
+    "line_min_duration_s": 1.0,
+    "line_soft_break_chars": 10,
+    "line_merge_chars": 5,
+    "line_merge_gap_s": 1.6,
 }

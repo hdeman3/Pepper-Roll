@@ -124,6 +124,10 @@ def main() -> int:
         "line_max_chars": 80,
         "line_max_duration_s": 10.0,
         "line_gap_s": 1.2,
+        "line_min_duration_s": 1.0,
+        "line_soft_break_chars": 10,
+        "line_merge_chars": 5,
+        "line_merge_gap_s": 1.6,
     }
     (rel_dir / "haas_config.json").write_text(
         json.dumps(config_template, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"

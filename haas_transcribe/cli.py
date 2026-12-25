@@ -65,6 +65,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--haas_line_max_chars", type=int, default=None, help="单行最大字数（默认 80 或配置文件）")
     p.add_argument("--haas_line_max_duration_s", type=float, default=None, help="单行最大时长（秒，默认 10 或配置文件）")
     p.add_argument("--haas_line_gap_s", type=float, default=None, help=hidden)
+    p.add_argument("--haas_line_min_duration_s", type=float, default=None, help="单行最短显示时长（秒，默认 1.0 或配置文件）")
+    p.add_argument("--haas_line_soft_break_chars", type=int, default=None, help="句末标点触发断行的最少字数（默认 10 或配置文件）")
+    p.add_argument("--haas_line_merge_chars", type=int, default=None, help="短句双向合并字数阈值（默认 5 或配置文件）")
+    p.add_argument("--haas_line_merge_gap_s", type=float, default=None, help="短句双向合并最大间隔秒数（默认 1.6 或配置文件）")
     p.add_argument("--haas_decoder", choices=["native", "onnx"], default="native", help=hidden)
     p.add_argument("--haas_threads", type=int, default=None, help=hidden)
 
@@ -373,12 +377,20 @@ def main(argv: list[str] | None = None) -> int:
     eff_max_chars, src_chars = choose(args.haas_line_max_chars, "line_max_chars", 80)
     eff_max_dur, src_dur = choose(args.haas_line_max_duration_s, "line_max_duration_s", 10.0)
     eff_gap, src_gap = choose(args.haas_line_gap_s, "line_gap_s", 1.2)
+    eff_min_dur, _ = choose(args.haas_line_min_duration_s, "line_min_duration_s", 1.0)
+    eff_soft_break, _ = choose(args.haas_line_soft_break_chars, "line_soft_break_chars", 10)
+    eff_merge_chars, _ = choose(args.haas_line_merge_chars, "line_merge_chars", 5)
+    eff_merge_gap, _ = choose(args.haas_line_merge_gap_s, "line_merge_gap_s", 1.6)
     eff_workers = int(eff_workers)
     eff_chunk = float(eff_chunk)
     eff_threads = int(eff_threads)
     eff_max_chars = int(eff_max_chars)
     eff_max_dur = float(eff_max_dur)
     eff_gap = float(eff_gap)
+    eff_min_dur = float(eff_min_dur)
+    eff_soft_break = int(eff_soft_break)
+    eff_merge_chars = int(eff_merge_chars)
+    eff_merge_gap = float(eff_merge_gap)
     sources = {src_workers, src_chunk, src_threads}
     params_source = "+".join(s for s in ("cli", "compat", "config", "auto") if s in sources)
 
@@ -399,7 +411,10 @@ def main(argv: list[str] | None = None) -> int:
     if legacy_high:
         log.info("Compat      : HDE high-memory (--enable_batching) -> auto by VRAM")
     log.info("Batch       : workers=%d chunk=%gs threads=%d (%s)", eff_workers, eff_chunk, eff_threads, params_source)
-    log.info("Lines       : max_chars=%d max_duration=%gs gap=%gs", eff_max_chars, eff_max_dur, eff_gap)
+    log.info(
+        "Lines       : max_chars=%d max_duration=%gs gap=%gs min_dur=%gs soft_break=%d merge_chars=%d merge_gap=%gs",
+        eff_max_chars, eff_max_dur, eff_gap, eff_min_dur, eff_soft_break, eff_merge_chars, eff_merge_gap,
+    )
     log.info("Tasks       : %d", len(tasks))
     if not tasks:
         return 0
@@ -412,6 +427,10 @@ def main(argv: list[str] | None = None) -> int:
         "line_max_chars": eff_max_chars,
         "line_max_duration_s": eff_max_dur,
         "line_gap_s": eff_gap,
+        "line_min_duration_s": eff_min_dur,
+        "line_soft_break_chars": eff_soft_break,
+        "line_merge_chars": eff_merge_chars,
+        "line_merge_gap_s": eff_merge_gap,
         "decoder_backend": args.haas_decoder,
         "threads": eff_threads,
     }
@@ -428,6 +447,18 @@ def main(argv: list[str] | None = None) -> int:
             if str(s.get("text", "")).strip() and int(s.get("end", 0)) > int(s.get("start", 0))
         ]
         segments = enforce_segment_timeline(segments, None)
+        for seg in segments:
+            dur_ms = seg.end - seg.start
+            if dur_ms < 300 and len(seg.text.strip()) >= 10:
+                log.warning(
+                    "时间戳异常提示: %s [%.2fs->%.2fs] (%dms, %d字): %s",
+                    os.path.basename(task.audio_path),
+                    seg.start / 1000.0,
+                    seg.end / 1000.0,
+                    dur_ms,
+                    len(seg.text.strip()),
+                    seg.text.strip()[:40],
+                )
         if not args.no_raw_words:
             path = dump_raw_words(segments, task.sub_prefix)
             log.info("raw words -> %s (%d segments)", path, len(segments))
