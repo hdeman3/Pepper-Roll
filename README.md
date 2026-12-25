@@ -2,7 +2,6 @@
 
 Pepper-Roll 日文转录使用说明
 ================================
-https://t.me/+SbJNcKTLKxw0YmRl  问题收集和交流
 
 
 一、操作流程
